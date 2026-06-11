@@ -1,65 +1,85 @@
-import Image from "next/image";
+'use client';
+import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 
 export default function Home() {
-  return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.js file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    const router = useRouter();
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+    const [role, setRole] = useState('user');
+    const [feedback, setFeedback] = useState({ text: '', isError: false });
+
+    useEffect(() => {
+        if (localStorage.getItem('token')) {
+            router.push('/dashboard');
+        }
+    }, [router]);
+
+    const handleAuth = async (endpoint) => {
+        if (!email || !password) {
+            setFeedback({ text: 'All terminal parameters required.', isError: true });
+            return;
+        }
+
+        try {
+            const res = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password, role })
+            });
+            const data = await res.json();
+
+            if (!res.ok) throw new Error(data.message || 'Transmission failure');
+
+            if (endpoint.includes('login')) {
+                localStorage.setItem('token', data.token);
+                localStorage.setItem('role', data.role);
+                localStorage.setItem('email', data.email);
+                router.push('/dashboard');
+            } else {
+                setFeedback({ text: 'Registration successful. Proceed to Login.', isError: false });
+            }
+        } catch (err) {
+            setFeedback({ text: err.message, isError: true });
+        }
+    };
+
+    return (
+        <div className="min-h-screen bg-[#0b0f19] text-gray-200 flex flex-col justify-center items-center p-4">
+            <div className="max-w-md w-full bg-[#111827]/80 backdrop-blur-md p-8 rounded-xl border border-gray-800 shadow-[0_0_20px_rgba(99,102,241,0.15)]">
+                <div className="mb-6">
+                    <h2 className="text-2xl font-bold text-white tracking-tight">Access Terminal</h2>
+                    <p className="text-xs text-gray-400 mt-1">Authenticate into the trading intelligence engine.</p>
+                </div>
+
+                {feedback.text && (
+                    <div className={`p-3 mb-4 rounded-lg text-xs font-medium border ${feedback.isError ? 'bg-red-950/50 border-red-800/50 text-red-400' : 'bg-emerald-950/50 border-emerald-800/50 text-emerald-400'}`}>
+                        {feedback.text}
+                    </div>
+                )}
+
+                <div className="space-y-4">
+                    <div>
+                        <label className="block text-xs uppercase tracking-wider text-gray-400 mb-1 font-semibold">Email Address</label>
+                        <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="dev@primetrade.ai" className="w-full p-3 bg-[#1f2937]/50 rounded-lg border border-gray-700 text-white focus:outline-none focus:border-indigo-500 text-sm" />
+                    </div>
+                    <div>
+                        <label className="block text-xs uppercase tracking-wider text-gray-400 mb-1 font-semibold">Security Password</label>
+                        <input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" className="w-full p-3 bg-[#1f2937]/50 rounded-lg border border-gray-700 text-white focus:outline-none focus:border-indigo-500 text-sm" />
+                    </div>
+                    <div>
+                        <label className="block text-xs uppercase tracking-wider text-gray-400 mb-1 font-semibold">Assign Access Role (Testing Only)</label>
+                        <select value={role} onChange={e => setRole(e.target.value)} className="w-full p-3 bg-[#1f2937]/50 rounded-lg border border-gray-700 text-gray-300 focus:outline-none focus:border-indigo-500 text-sm cursor-pointer">
+                            <option value="user">Standard Trader Account (User)</option>
+                            <option value="admin">System Administrator (Admin)</option>
+                        </select>
+                    </div>
+                    <div className="flex gap-3 pt-2">
+                        <button onClick={() => handleAuth('/api/v1/auth/login')} className="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white p-3 rounded-lg text-sm font-bold tracking-wide transition-all transform active:scale-95">Execute Login</button>
+                        <button onClick={() => handleAuth('/api/v1/auth/register')} className="flex-1 bg-[#1f2937] hover:bg-gray-700 text-gray-300 p-3 rounded-lg text-sm font-medium tracking-wide transition-all border border-gray-700">Register</button>
+                    </div>
+                </div>
+            </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
-  );
+    );
 }
